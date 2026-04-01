@@ -24,11 +24,12 @@ A near 1:1 feature port of Anthropic's [Claude Code](https://docs.anthropic.com/
 
 | Metric | Value |
 |--------|-------|
-| Elixir source files | 684 |
+| Elixir source files | 702 |
 | Tools | 38 (all ported) |
 | Commands | 101 (all ported) |
 | API Providers | 6 (Anthropic, OpenAI, Bedrock, Vertex, OpenRouter, Ollama) |
 | Feature Flags | 88 (runtime-configurable) |
+| Community fixes | 3 (session cache, retry cap, auto-compact) |
 | Compile errors | 0 |
 
 ## Getting Started
@@ -199,6 +200,27 @@ config :claude_code, :api_provider, :vertex
 config :claude_code, :api_provider, :openrouter
 config :claude_code, :api_provider, :ollama
 ```
+
+## Community Fixes Applied
+
+This port includes critical fixes discovered by the community:
+
+### Session Storage Cache Fix (db8)
+The original Claude Code discards "attachment" messages during session save, which silently drops `deferred_tools_delta` entries. When the session resumes, deferred tool definitions are missing — tools like Read, Edit, Grep silently vanish from the model's available toolset.
+
+**Fix:** Preserve attachment messages with types `deferred_tools_delta`, `mcp_instructions_delta`, and `hook_additional_context` instead of filtering them out.
+
+Credit: [@Rangizingo](https://github.com/anthropics/claude-code/issues/2638)
+
+### Structured Output Retry Cap (MAX_STRUCTURED_OUTPUT_RETRIES)
+When structured output enforcement is active, the query loop can enter an infinite retry cycle if the model repeatedly fails to call the `SyntheticOutput` tool. The default limit was 5 but uncapped in practice.
+
+**Fix:** Count `SyntheticOutput` tool calls across the message history and terminate the loop when the cap is reached. Configurable via `MAX_STRUCTURED_OUTPUT_RETRIES` env var (default: 5, recommended: 3).
+
+### Auto-Compact Threshold (CLAUDE_AUTOCOMPACT_PCT_OVERRIDE)
+Default auto-compaction fires too late, causing context overflow before compaction runs.
+
+**Fix:** Set `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=75` to trigger compaction earlier.
 
 ## Credits
 
